@@ -75,6 +75,8 @@ program reports a message via OSC 7501. Press **`M`** on that row to read
 the full message. Up and down skip previews. The status badge shows
 `Perm` for permission requests, `Ask` for questions, `Auth` for authentication
 and `Err` for errors, even without a message.
+The `Ask` badge suppresses the generic “Waiting for your answer” preview.
+Specific questions still appear, and `M` shows the full report.
 Set `herdrel-agents-show-messages` to `nil` to hide previews.
 
 ## Start or duplicate a terminal

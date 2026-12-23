@@ -1140,9 +1140,15 @@ logical group.  Returns `(:total N :needs N :groups GROUPS :helpers HT)'."
            (ov (make-overlay (line-beginning-position 0) end)))
       (overlay-put ov 'evaporate t)
       (overlay-put ov 'herdrel-message msg)
-      (overlay-put ov 'after-string
-                   (propertize (concat "\n" (herdrel-agents--truncate text width))
-                               'face '(shadow herdrel-agents-default))))))
+      ;; Keep the full report available to M, even for a redundant prompt.
+      (unless (and (equal (plist-get report :kind) "question")
+                   (equal (plist-get report :state) "blocked")
+                   (or tree (assq 'status herdrel-agents-columns)
+                       (memq 'status herdrel-agents-columns))
+                   (equal (string-trim-right line "[. …]+") "Waiting for your answer"))
+        (overlay-put ov 'after-string
+                     (propertize (concat "\n" (herdrel-agents--truncate text width))
+                                 'face '(shadow herdrel-agents-default)))))))
 
 (defun herdrel-agents-show-message ()
   "Display the full reported message for the current overview row."

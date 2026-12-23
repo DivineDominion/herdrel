@@ -665,6 +665,18 @@
         (should-not (cl-some (lambda (ov) (overlay-get ov 'herdrel-message))
                              (overlays-in (point-min) (point-max))))))))
 
+(ert-deftest herdrel-columns-ask-keeps-real-questions ()
+  (let ((herdrel-agents-columns '(name status))
+        (herdrel-agents-show-messages t))
+    (dolist (text '("Waiting for your answer" "Allow access?"))
+      (with-temp-buffer
+        (insert "Agent  Ask\n")
+        (herdrel-agents--preview
+         (list :state "live" :status (list :state "blocked" :kind "question" :msg text)) 60)
+        (should (equal (get-char-property 1 'herdrel-message) text))
+        (should (equal (get-char-property 1 'after-string)
+                       (when (equal text "Allow access?") "\n    Allow access?")))))))
+
 (ert-deftest herdrel-columns-section-spacing-skips-cursor-stops ()
   (let ((herdrel--state (herdrel-state-create))
         (herdrel--conn nil)

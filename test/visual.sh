@@ -61,7 +61,8 @@ capture() {
       mux capture-pane -p >"$out/$name.txt"
       local visible=nil
       if grep -Fq 'file-coordination' "$out/$name.txt"; then visible=t; fi
-      if grep -Fq 'Waiting for your answer' "$out/$name.txt" &&
+      if ! grep -Fq 'Waiting for your answer' "$out/$name.txt" &&
+         grep -Fq ' Ask' "$out/$name.txt" &&
          grep -Fq 'Pinned' "$out/$name.txt" &&
          [[ $visible == "$child" ]]; then
         echo "Captured $name"
