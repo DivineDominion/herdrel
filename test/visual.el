@@ -25,10 +25,11 @@
 ;; Empty names, a pinned parent, a child and a question with a message
 ;; deliberately exercise the distinction between rows and annotations.
 (cl-loop for (address name dir hours report extra) in
-         '(("t1" nil "editor-rename" 20 (:state "working") (:labels (:herdr.pinned "1")))
+         '(("t1" nil "editor-rename" 20 (:state "working") (:title "Add custom fonts to Agents" :labels (:herdr.pinned "1")))
            ("t2" "file-coordination" "editor" 1 (:state "working") (:parent "t1"))
            ("t3" nil "time-zone" 16 (:state "blocked" :kind "question"
-                                    :msg "Waiting for your answer"))
+                                    :msg "Waiting for your answer")
+            (:title "Update time zone handling"))
            ("t4" "Update changelog" "release" 11 (:state "done") (:turn 1 :labels (:herdr.seen "0")))
            ("t5" "Profile event delivery" "runtime" 2 (:state "working"))
            ("t6" "Review keyboard shortcuts" "dashboard" 1 (:state "idle")))

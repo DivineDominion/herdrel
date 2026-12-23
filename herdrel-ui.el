@@ -421,7 +421,7 @@ shortens the generic `Needs you' mark."
 (cl-defstruct (herdrel-agents--column (:constructor herdrel-agents--column)
                                      (:conc-name herdrel-agents--col-))
   "One occurrence of a configured column, scoped to a single render."
-  field index min max formatter fallback (measured 0) (width 1) (gap 0))
+  field index min max formatter fallback (measured 0) (width 1) (gap 0) title-fallback)
 
 (defconst herdrel-agents--protected-fields
   '(address status-duration status badge)
@@ -458,6 +458,11 @@ shortens the generic `Needs you' mark."
                                       :max max :formatter fn)
               columns)
         (cl-incf index)))
+    (when (and (eq option 'herdrel-agents-columns)
+               (not (cl-find 'title columns :key #'herdrel-agents--col-field)))
+      (dolist (col columns)
+        (when (eq (herdrel-agents--col-field col) 'name)
+          (setf (herdrel-agents--col-title-fallback col) t))))
     ;; The last two slots are for otherwise empty rows and helper badges.
     (nconc (nreverse columns)
            (list (herdrel-agents--column :field 'address :index index
@@ -533,6 +538,11 @@ shortens the generic `Needs you' mark."
             (make-string (max 2 (- width (string-width left) (string-width right))) ?\s)
             right)))
 
+(defun herdrel-agents--name (rec)
+  "Prefer the explicit name of REC over its live terminal title."
+  (or (herdrel-terminal-field rec 'name)
+      (herdrel-terminal-field rec 'title)))
+
 (defun herdrel-agents--cells (columns rec status helpers now by-priority folded)
   "Collect and measure COLUMNS for REC, STATUS and HELPERS at NOW.
 When BY-PRIORITY is non-nil, use compact marks.
@@ -548,6 +558,8 @@ Show a count for FOLDED helpers."
               (cond
                ((herdrel-agents--col-fallback col)
                 (unless populated (plist-get rec :address)))
+               ((herdrel-agents--col-title-fallback col)
+                (herdrel-agents--name rec))
                ((eq field 'badge)
                 (when helpers
                   (let ((top (herdrel-agents--max-urgency helpers #'cadr)))
@@ -860,7 +872,7 @@ interleaved without including them in column measurements."
 BY-PRIORITY controls compact marks.  STATUS-X is their pixel position."
   (pcase-let* ((`(,rec ,status ,tree) helper)
                (addr (plist-get rec :address))
-               (label (or (herdrel-terminal-field rec 'name)
+               (label (or (herdrel-agents--name rec)
                           (herdrel-terminal-field rec 'program)))
                (prefix (concat "    " (propertize tree 'face 'shadow)))
                (mark (herdrel-agents--status-mark status by-priority rec))

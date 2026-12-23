@@ -34,6 +34,16 @@
       (herdrel-machines-mode)
       (should ran))))
 
+(ert-deftest herdrel-columns-name-falls-back-to-live-title ()
+  (let ((herdrel-agents-columns '(name))
+        (rec '(:address "t1" :title "Add custom fonts")))
+    (should (equal (herdrel-test--column-row rec "working" 80) "Add custom fonts"))
+    (should-not (herdrel-terminal-field rec 'name))
+    (let ((herdrel-agents-columns '((name 5) title)))
+      (should (equal (herdrel-test--column-row rec "working" 80) "       Add custom fonts")))
+    (should (equal (herdrel-test--column-row (append '(:name "UI") rec) "working" 80)
+                   "UI"))))
+
 (ert-deftest herdrel-columns-custom-widths ()
   (let ((widget (widget-convert (get 'herdrel-agents-columns 'custom-type))))
     (should (widget-apply widget :match '((pin 1) (cwd 2 40 upcase))))

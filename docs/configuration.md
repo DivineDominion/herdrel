@@ -117,7 +117,8 @@ Column choices do not restrict which terminal fields you can search.
 
 For full working directories, replace `cwd-name` with `cwd`. The overview
 abbreviates your local home directory to `~` and leaves remote paths intact.
-To show a live title alongside a name, add `title` after `name`. Press `g`
+In Agents and List an unnamed terminal uses its live title in `name`.
+Add a separate `title` column to keep those two fields distinct. Press `g`
 to refresh the overview. Sub-agent rows keep their compact tree layout.
 
 The overview shares one column header across all sections. Press `TAB` on
