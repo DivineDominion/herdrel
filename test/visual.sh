@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Capture isolated overview states. Run from the repository root.
 set -euo pipefail
-mode=${1:?usage: test/visual.sh tty OUTPUT [-L /absolute/path ...]}
+mode=${1:?usage: test/visual.sh tty|gui OUTPUT [-L /absolute/path ...]}
 out=${2:?missing new output directory}
 shift 2
-[[ $mode == tty ]] || exit 2
-command -v tmux >/dev/null
+case $mode in
+  tty) command -v tmux >/dev/null ;;
+  gui) command -v peekaboo >/dev/null ;;
+  *) echo "Expected tty or gui" >&2; exit 2 ;;
+esac
+command -v "${EMACSCLIENT:-emacsclient}" >/dev/null
 mkdir -m 700 "$out"
 out=$(cd "$out" && pwd)
 echo "Visual artifacts: $out"
@@ -18,15 +22,25 @@ mux() { tmux -S "$work/tmux" -f /dev/null "$@"; }
 client() { "${EMACSCLIENT:-emacsclient}" -s "$HERDREL_VISUAL_SOCKET" -w 3 -e "$1"; }
 cleanup() {
   set +e
-  mux capture-pane -p >"$out/last.txt"
+  if [[ $mode == tty ]]; then mux capture-pane -p >"$out/last.txt"; fi
   client '(with-current-buffer "*Messages*" (princ (buffer-string)))' >"$out/messages.log"
   client '(kill-emacs)' >/dev/null 2>&1
-  mux kill-server 2>/dev/null
+  if [[ $mode == tty ]]; then
+    mux kill-server 2>/dev/null
+  elif [[ -n ${gui_pid:-} ]]; then
+    kill "$gui_pid" 2>/dev/null
+    wait "$gui_pid" 2>/dev/null
+  fi
   rm -rf "$work"
 }
 trap cleanup EXIT
 emacs=("${EMACS:-emacs}" -Q --init-directory="$work" -L "$PWD" "$@" -l "$PWD/test/visual.el")
-mux new-session -d -x 120 -y 22 "${emacs[@]}" -nw
+if [[ $mode == tty ]]; then
+  mux new-session -d -x 120 -y 22 "${emacs[@]}" -nw
+else
+  "${emacs[@]}" >"$out/emacs.log" 2>&1 &
+  gui_pid=$!
+fi
 
 capture() {
   local name=$1 width=$2 address=$3 child=$4
@@ -34,6 +48,16 @@ capture() {
   while ((SECONDS < deadline)); do
     if [[ -S $HERDREL_VISUAL_SOCKET ]] &&
        [[ $(client "(herdrel-visual-ready $width \"$address\" $child)") == t ]]; then
+      if [[ $mode == gui ]]; then
+        local pid
+        pid=$(client '(emacs-pid)')
+        [[ $pid =~ ^[0-9]+$ ]] || return 1
+        peekaboo see --no-remote --timeout 20s --no-elements --pid "$pid" \
+          --mode window --path "$out/$name.png" >>"$out/capture.log" 2>&1
+        test -s "$out/$name.png"
+        echo "Captured $name"
+        return
+      fi
       mux capture-pane -p >"$out/$name.txt"
       local visible=nil
       if grep -Fq 'file-coordination' "$out/$name.txt"; then visible=t; fi
@@ -50,9 +74,20 @@ capture() {
   echo "Timed out waiting for $name ($width columns, $address, child=$child)" >&2
   return 1
 }
+keys() {
+  if [[ $mode == tty ]]; then
+    mux send-keys "${@/TAB/Tab}"
+  else
+    client "(with-selected-window (get-buffer-window \"*herdrel-agents*\") (execute-kbd-macro (kbd \"$*\")))" >/dev/null
+  fi
+}
 capture wide 120 t3 t
-mux send-keys C-p C-p C-p Tab
+keys C-p C-p C-p TAB
 capture folded 120 t1 nil
-mux send-keys Tab C-n C-n C-n g
-mux resize-window -x 64
+keys TAB C-n C-n C-n g
+if [[ $mode == tty ]]; then
+  mux resize-window -x 64
+else
+  client '(set-frame-width nil 64)' >/dev/null
+fi
 capture narrow 64 t3 t

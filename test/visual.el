@@ -6,7 +6,7 @@
 (require 'server)
 
 (setq inhibit-startup-screen t
-      server-name (getenv "HERDREL_VISUAL_SOCKET")
+      server-name (or (getenv "HERDREL_VISUAL_SOCKET") (error "Run via test/visual.sh"))
       herdrel--state (herdrel-state-create)
       herdrel-agents-section-spacing t
       herdrel-agents-columns '(pin name cwd-name address status-duration status))

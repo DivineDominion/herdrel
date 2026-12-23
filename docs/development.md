@@ -59,3 +59,17 @@ selection and child visibility through a private Emacs socket and records
 the actual pane in `wide.txt`, `folded.txt` and `narrow.txt`. Inspect
 `last.txt` and `messages.log` on failure. The fixture never connects to
 Core. Use `test/check-agents.sh` separately to test live terminal events.
+
+For the same three states in a graphical macOS frame, use Peekaboo 4
+with screen recording permission. The script targets only the test
+Emacs PID. It drives Emacs key sequences and waits for selection, folding
+and resize to settle before each capture.
+
+```sh
+test/visual.sh gui /tmp/agents-gui-before -L /path/to/ghostel -L /path/to/compat -L /path/to/evil
+```
+
+The PNGs use Modus Operandi, Menlo and SF Pro Display. Use the same
+display, fonts and Emacs version for repeat runs. Set `EMACS` and
+`EMACSCLIENT` to choose a matching pair of executables. Check
+`emacs.log`, `capture.log` and `messages.log` for diagnostics.
