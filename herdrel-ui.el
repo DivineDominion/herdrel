@@ -481,13 +481,11 @@ shortens the generic `Needs you' mark."
   "Graphical window used to measure a customized overview during rendering.")
 
 (defun herdrel-agents--pixels (text)
-  "Measure styled TEXT in the overview window with its face remappings."
-  (let ((start (point)))
-    (unwind-protect
-        (progn
-          (insert text)
-          (car (window-text-pixel-size herdrel-agents--pixel-window start (point) t)))
-      (delete-region start (point)))))
+  "Measure TEXT with the overview face without modifying the live buffer."
+  ;; Emacs 29 and 30 measure strings without buffer face remapping.
+  (let ((styled (copy-sequence text)))
+    (add-face-text-property 0 (length styled) 'herdrel-agents-default t styled)
+    (string-pixel-width styled)))
 
 (defun herdrel-agents--text-width (text)
   "Measure styled TEXT in frame columns, rounding up for alignment."
@@ -856,7 +854,7 @@ BY-PRIORITY controls compact marks.  STATUS-X is their pixel position."
                              (propertize text
                                          'face (if (equal status "idle")
                                                    'herdrel-status-idle
-                                                 'default)))))
+                                                 nil)))))
     (propertize (herdrel-agents--align-line left mark width status-x)
                 'herdrel-address addr
                 'help-echo (format "Sub-agent %s (%s)" label addr))))

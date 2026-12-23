@@ -6,7 +6,7 @@
 ;; Version: 0.2.2
 ;; URL: https://github.com/ChyuWei/herdrel
 ;; Keywords: terminals, tools, processes
-;; Package-Requires: ((emacs "28.1") (ghostel "0.65.0"))
+;; Package-Requires: ((emacs "29.1") (ghostel "0.65.0"))
 
 ;;; Commentary:
 

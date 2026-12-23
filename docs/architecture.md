@@ -33,7 +33,7 @@ Boundary rules:
 ### Agents and List alignment
 
 Emacs 29 introduced [`vtable.el` for formatting tabular data](https://github.com/emacs-mirror/emacs/blob/emacs-31.1/etc/NEWS.29#L2839-L2843)
-with variable-pitch fonts. To support [Emacs 28.1](../herdrel.el),
+with variable-pitch fonts. For column alignment,
 Herdrel keeps `tabulated-list-print-entry` for parent rows. Its printer
 measures labels with [`(string-width label)`](https://github.com/emacs-mirror/emacs/blob/emacs-31.1/lisp/emacs-lisp/tabulated-list.el#L599),
 so Herdrel measures proportional text in pixels before fitting the columns.
