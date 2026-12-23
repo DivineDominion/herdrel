@@ -534,9 +534,9 @@ shortens the generic `Needs you' mark."
         (concat (herdrel-agents--truncate left (- (/ (or stop limit) unit) 2))
                 (propertize " " 'display `(space :align-to ,target))
                 right))
-    (concat left
-            (make-string (max 2 (- width (string-width left) (string-width right))) ?\s)
-            right)))
+    (let* ((stop (min (or status-x width) (- width (string-width right))))
+           (text (herdrel-agents--truncate left (- stop 2))))
+      (concat text (make-string (max 2 (- stop (string-width text))) ?\s) right))))
 
 (defun herdrel-agents--name (rec)
   "Prefer the explicit name of REC over its live terminal title."
@@ -689,22 +689,37 @@ For COMPACT pickers, omit header widths and trailing alignment gaps."
                                      (herdrel-agents--col-gap col))
                                   nil :pad-right 0))))))
 
-(defun herdrel-agents--status-x (layout)
-  "Return the trailing status column's pixel position in LAYOUT, if any."
-  (when (and layout herdrel-agents--pixel-window)
+(defun herdrel-agents--column-x (layout field)
+  "Return the start of FIELD in LAYOUT in pixels or terminal columns.
+Only use a status column in the trailing metadata for helper marks."
+  (when layout
     (pcase-let ((`(,columns ,divider ,format) layout))
-      ;; The parent printer aligns the divider, then prints the cell.
       (cl-loop with x = 0
-               with unit = (frame-char-width (window-frame herdrel-agents--pixel-window))
+               with win = herdrel-agents--pixel-window
                for (col . rest) on columns
                for descriptor across format
-               when (and (> x 0) (eq (herdrel-agents--col-field col) 'status)
-                         (cl-every (lambda (c)
+               when (and (eq (herdrel-agents--col-field col) field)
+                         (or (not (eq field 'status))
+                             (and (> x 0)
+                                  (cl-every
+                                   (lambda (c)
                                      (memq (herdrel-agents--col-field c)
                                            herdrel-agents--trailing-fields))
-                                   rest))
-               return (+ (* x unit) (herdrel-agents--pixels divider))
+                                   rest))))
+               return (cond ((zerop x) 0)
+                            (win (+ (* x (frame-char-width (window-frame win)))
+                                    (herdrel-agents--pixels divider)))
+                            (t (+ x (string-width divider))))
                do (cl-incf x (cadr descriptor))))))
+
+(defun herdrel-agents--helper-indent (layout)
+  "Start helper indentation at the parent label column of LAYOUT."
+  (let ((x (or (herdrel-agents--column-x layout 'name)
+               (herdrel-agents--column-x layout 'title))))
+    (cond ((null x) "    ")
+          ((zerop x) "")
+          (herdrel-agents--pixel-window (propertize " " 'display `(space :width (,x))))
+          (t (make-string x ?\s)))))
 
 (defun herdrel-agents--fit-cell (col text)
   "Fit TEXT into COL, substituting a narrow star when necessary."
@@ -875,19 +890,16 @@ interleaved without including them in column measurements."
     (or (plist-get (gethash choice records) :address)
         (user-error "No terminal selected"))))
 
-(defun herdrel-agents--format-helper-row (helper by-priority width status-x)
+(defun herdrel-agents--format-helper-row (helper by-priority width status-x indent)
   "Render a nested HELPER `(REC STATUS PREFIX)' sub-row for WIDTH.
-BY-PRIORITY controls compact marks.  STATUS-X is their pixel position."
+INDENT starts the tree.  Position compact BY-PRIORITY marks at STATUS-X."
   (pcase-let* ((`(,rec ,status ,tree) helper)
                (addr (plist-get rec :address))
                (label (or (herdrel-agents--name rec)
                           (herdrel-terminal-field rec 'program)))
-               (prefix (concat "    " (propertize tree 'face 'shadow)))
+               (prefix (concat indent (propertize tree 'face 'shadow)))
                (mark (herdrel-agents--status-mark status by-priority rec))
-               (text (if herdrel-agents--pixel-window label
-                       (herdrel-agents--truncate
-                        label (max 10 (- width (string-width prefix)
-                                         (string-width mark) 2)))))
+               (text (herdrel-agents--format-cell nil (or label addr)))
                (left (concat prefix
                              (propertize text
                                          'face (if (equal status "idle")
@@ -1180,6 +1192,7 @@ logical group.  Returns `(:total N :needs N :groups GROUPS :helpers HT)'."
 Use compact marks if BY-PRIORITY."
   (pcase-let* ((`(,group ,open ,rows ,children) section)
                (members (plist-get group :members))
+               (indent (herdrel-agents--helper-indent layout))
                (face (herdrel-agents--section-face (plist-get group :state)))
                (left (concat " " (propertize (if open "▾" "▸") 'face 'shadow)
                              " "
@@ -1219,7 +1232,7 @@ Use compact marks if BY-PRIORITY."
         (herdrel-agents--preview rec width)
         (unless folded
           (dolist (h kids)
-            (insert (herdrel-agents--format-helper-row h by-priority width status-x)
+            (insert (herdrel-agents--format-helper-row h by-priority width status-x indent)
                     "\n")
             (herdrel-agents--preview (car h) width (nth 2 h))))))))
 
@@ -1291,7 +1304,7 @@ Use compact marks if BY-PRIORITY."
                       groups))
              (layout (when (seq-some #'cadr sections)
                        (herdrel-agents--layout columns width)))
-             (status-x (herdrel-agents--status-x layout)))
+             (status-x (herdrel-agents--column-x layout 'status)))
         (when layout
           (if herdrel-agents--pixel-window
               (herdrel-agents--insert-table layout sections)

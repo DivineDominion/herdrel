@@ -59,6 +59,17 @@
                (herdrel-state-terminals herdrel--state))
       (setf (herdrel-state-order herdrel--state)
             '("parent" "iiiiiiiiii" "WWWWWWWWWW" "long"))
+      ;; A child starts to the right of the parent label even when
+      ;; other columns precede Name.  The child has its own address.
+      (let ((herdrel-agents-columns '(address name status)))
+        (herdrel-agents--render)
+        (goto-char (point-min))
+        (redisplay t)
+        (search-forward "Project")
+        (let ((parent-x (car (posn-x-y (posn-at-point (match-beginning 0))))))
+          (search-forward "iiiiiiiiii")
+          (should (equal (herdrel-terminal-at-point) "iiiiiiiiii"))
+          (should (> (car (posn-x-y (posn-at-point (match-beginning 0)))) parent-x))))
       ;; Resize the actual frame.  A drag must not synchronously reformat
       ;; all rows on each redisplay, but the final width must take effect.
       (let* ((calls 0)
