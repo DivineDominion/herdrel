@@ -15,7 +15,7 @@
 ;;; Code:
 
 (require 'cl-lib)
-(require 'face-remap)
+(require 'vtable)
 (require 'seq)
 (require 'subr-x)
 (require 'tabulated-list)
@@ -687,40 +687,51 @@ For COMPACT pickers, omit header widths and trailing alignment gaps."
         (propertize "*" 'face (get-text-property 0 'face text))
       (herdrel-agents--truncate text width))))
 
+(defun herdrel-agents--entry (layout &optional cells)
+  "Return a vector of labels for CELLS or the headings in LAYOUT."
+  (pcase-let ((`(,columns ,divider ,format) layout))
+    (vconcat
+     (cl-loop for col in columns
+              for descriptor across format
+              for prefix = "" then divider
+              for text = (if cells
+                             (or (aref cells (herdrel-agents--col-index col)) "")
+                           (car descriptor))
+              ;; Fixed and capped values must not grow into the metadata gap.
+              collect (concat prefix (herdrel-agents--fit-cell col text))))))
+
 (defun herdrel-agents--print-entry (layout &optional address cells)
-  "Print CELLS for ADDRESS or the shared column headings using LAYOUT."
-  (pcase-let* ((`(,columns ,divider ,format) layout)
-               (tabulated-list-format format)
-               (tabulated-list-padding 0)
-               (start (point))
-               (x 0)
-               (entry (make-vector (length columns) nil)))
-    (when herdrel-agents--pixel-window
-      (setq tabulated-list-format (copy-sequence format)))
-    (cl-loop for (col . rest) on columns
-             for i from 0
-             for descriptor across format
-             for prefix = "" then divider
-             for text = (if address
-                            (or (aref cells (herdrel-agents--col-index col)) "")
-                          (car descriptor))
-             for label = (concat prefix (herdrel-agents--fit-cell col text))
-             do
-             (when herdrel-agents--pixel-window
-               ;; Supply the alignment space ourselves.  Native character
-               ;; padding would truncate narrow glyphs that fit on screen.
-               (cl-incf x (cadr descriptor))
-               (when rest
-                 (setq label (concat label (propertize
-                                            " " 'display `(space :align-to ,x)))))
-               (aset tabulated-list-format i
-                     (list (car descriptor) (string-width label) nil :pad-right 0)))
-             (aset entry i label))
-    (tabulated-list-print-entry address entry)
+  "Print a terminal display row for ADDRESS and CELLS using LAYOUT."
+  (let ((tabulated-list-format (nth 2 layout))
+        (tabulated-list-padding 0)
+        (start (point)))
+    (tabulated-list-print-entry address (herdrel-agents--entry layout cells))
     (unless address
       (remove-list-of-text-properties
-       start (point) '(tabulated-list-entry tabulated-list-id))
-      (put-text-property start (point) 'herdrel-agents-column-header t))))
+       start (point) '(tabulated-list-entry tabulated-list-id)))))
+
+(defun herdrel-agents--insert-table (layout sections)
+  "Insert the shared graphical table for SECTIONS according to LAYOUT.
+Leave point before its first parent so headings and helpers can be
+interleaved without including them in column measurements."
+  (let* ((start (point))
+         (rows (cl-loop for section in sections
+                        append (cl-loop for row in (nth 2 section)
+                                        collect (herdrel-agents--entry layout (car row)))))
+         ;; An ordinary first row keeps the shared headings in the buffer
+         ;; and leaves the header line available for the overview commands.
+         (table (make-vtable :objects (cons (herdrel-agents--entry layout) rows)
+                             :face 'herdrel-agents-default
+                             :separator-width 0 :insert nil))
+         (unit (frame-char-width (window-frame herdrel-agents--pixel-window))))
+    (cl-loop for column in (vtable-columns table)
+             for descriptor across (nth 2 layout)
+             do (setf (vtable-column-width column)
+                      (format "%dpx" (* unit (cadr descriptor)))))
+    (vtable-insert table)
+    ;; Sorting or reverting a flat table would discard the group structure.
+    (remove-list-of-text-properties start (point-max) '(keymap))
+    (forward-line 1)))
 
 (defun herdrel-switch--row (columns cells)
   "Align CELLS using shared COLUMNS without buffer-specific display properties."
@@ -1112,7 +1123,7 @@ logical group.  Returns `(:total N :needs N :groups GROUPS :helpers HT)'."
       (overlay-put ov 'herdrel-message msg)
       (overlay-put ov 'after-string
                    (propertize (concat "\n" (herdrel-agents--truncate text width))
-                               'face 'shadow)))))
+                               'face '(shadow herdrel-agents-default))))))
 
 (defun herdrel-agents-show-message ()
   "Display the full reported message for the current overview row."
@@ -1154,7 +1165,9 @@ Use compact marks if BY-PRIORITY."
                    (fields (mapcar (lambda (key)
                                      (herdrel-terminal-field rec key))
                                    '(group name cwd address))))
-        (herdrel-agents--print-entry layout addr cells)
+        (if herdrel-agents--pixel-window
+            (forward-line 1)
+          (herdrel-agents--print-entry layout addr cells))
         (add-text-properties
          start (1- (point))
          (list 'herdrel-address addr
@@ -1227,8 +1240,6 @@ Use compact marks if BY-PRIORITY."
       (let* ((win (herdrel-agents--window))
              (herdrel-agents--pixel-window
               (and win (display-graphic-p (window-frame win))
-                   (face-differs-from-default-p 'herdrel-agents-default
-                                                (window-frame win))
                    win))
              (sections
               (mapcar (lambda (group)
@@ -1239,7 +1250,10 @@ Use compact marks if BY-PRIORITY."
                        (herdrel-agents--layout columns width)))
              (status-x (herdrel-agents--status-x layout)))
         (when layout
-          (herdrel-agents--print-entry layout))
+          (if herdrel-agents--pixel-window
+              (herdrel-agents--insert-table layout sections)
+            (herdrel-agents--print-entry layout))
+          (put-text-property (point-min) (point) 'herdrel-agents-column-header t))
         (dolist (section sections)
           (let ((start (point)))
             (herdrel-agents--insert-section section layout width by-priority status-x)
@@ -1248,6 +1262,13 @@ Use compact marks if BY-PRIORITY."
               (let ((gap (make-overlay start (1+ start))))
                 (overlay-put gap 'evaporate t)
                 (overlay-put gap 'before-string "\n")))))))
+    ;; Vtable has already styled its own rows, including relative heights.
+    (let ((pos (point-min)))
+      (while (< pos (point-max))
+        (let ((end (next-single-property-change pos 'vtable nil (point-max))))
+          (unless (get-text-property pos 'vtable)
+            (add-face-text-property pos end 'herdrel-agents-default t))
+          (setq pos end))))
     ;; Restore point to the same agent or section header when possible.
     (goto-char (point-min))
     (if-let* ((pos (or (and prev-addr
@@ -1423,7 +1444,6 @@ finished-terminal filtering, and one column header shared by all sections.
 Press `?' for a menu (`g?' in Evil).
 
 \\{herdrel-agents-mode-map}"
-  (face-remap-add-relative 'default 'herdrel-agents-default)
   (setq-local truncate-lines t
               line-move-visual nil
               bidi-paragraph-direction 'left-to-right

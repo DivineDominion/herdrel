@@ -32,11 +32,13 @@ Boundary rules:
 
 ### Agents and List alignment
 
-Emacs 29 introduced [`vtable.el` for formatting tabular data](https://github.com/emacs-mirror/emacs/blob/emacs-31.1/etc/NEWS.29#L2839-L2843)
-with variable-pitch fonts. For column alignment,
-Herdrel keeps `tabulated-list-print-entry` for parent rows. Its printer
-measures labels with [`(string-width label)`](https://github.com/emacs-mirror/emacs/blob/emacs-31.1/lisp/emacs-lisp/tabulated-list.el#L599),
-so Herdrel measures proportional text in pixels before fitting the columns.
+Graphical frames use one [Emacs 29 vtable](https://www.gnu.org/software/emacs/manual/html_node/elisp/Variable-Pitch-Tables.html)
+for all visible parent rows. Herdrel fits the configured column widths
+and reserves space for trailing metadata. Vtable aligns each styled cell
+in pixels. The first row contains the shared headings. Herdrel interleaves
+sections, previews and helper trees and retains its own keymap because
+sorting the flat table would separate rows from their sections.
+Text terminals use the same labels with `tabulated-list-print-entry`.
 
 Helper rows span columns to preserve the tree. A stretch space with
 `:align-to` puts each helper mark at the parent status column regardless
@@ -50,8 +52,8 @@ argument collection and the underlying operations.
 
 1. [herdrel.el](../herdrel.el) loads the full package. Individual commands can
    also autoload [herdrel-ui.el](../herdrel-ui.el) directly. The grouped agent
-   overview derives from `special-mode` and uses `tabulated-list-print-entry`
-   for column alignment. Herdrel manages the shared header, section folding
+   overview derives from `special-mode` and uses `vtable` in graphical
+   frames. Herdrel manages the shared header, section folding
    and helper trees. The flat machine list uses `tabulated-list-mode`.
    [herdrel-commands.el](../herdrel-commands.el) provides general interactive
    commands, buffer context and minibuffer readers. Interactive commands
