@@ -32,7 +32,7 @@ Boundary rules:
 
 ### Agents and List alignment
 
-Graphical frames use one [Emacs 29 vtable](https://www.gnu.org/software/emacs/manual/html_node/elisp/Variable-Pitch-Tables.html)
+Graphical frames use one [Emacs 29 vtable](https://github.com/emacs-mirror/emacs/blob/emacs-29.4/lisp/emacs-lisp/vtable.el)
 for all visible parent rows. Herdrel fits the configured column widths
 and reserves space for trailing metadata. Vtable aligns each styled cell
 in pixels. The first row contains the shared headings. Herdrel interleaves

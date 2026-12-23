@@ -13,18 +13,15 @@ all ERT files against the compiled code. It uses temporary XDG directories and
 isolated Core sessions. The live dual-viewer test requires a Core that advertises
 `size_control`. Check the ERT summary for skipped tests.
 
-To check column alignment with a proportional font, run a separate
-graphical Emacs with the same dependency paths. This check uses sample
-rows and exits after measuring the rendered text and dividers.
+Run the graphical checks with absolute dependency paths in a desktop session.
+The script starts a fresh Emacs, measures proportional text, dividers and
+helper marks, and resizes the frame. It then creates two terminals in an
+isolated Core session, switches from List to Agents, folds and expands a
+section, renames an agent and opens its terminal with Return. Set `EMACS`
+to select a particular graphical executable.
 
 ```sh
-work=$(mktemp -d /tmp/herdrel-font.XXXXXXXX)
-unset HC_SOCKET HC_SCOPE HC_TERMINAL_ID HC_TERMINAL_SOCKET
-mkdir -m 700 "$work/r" "$work/c" "$work/s"
-HC_SESSION="herdrel-font-$$" XDG_RUNTIME_DIR="$work/r" \
-  XDG_CONFIG_HOME="$work/c" XDG_STATE_HOME="$work/s" \
-  emacs -Q -L "$PWD" -L /path/to/ghostel -L /path/to/compat -L /path/to/evil \
-  -l "$PWD/test/agents-font.el" -f herdrel-test-font-and-exit
+test/check-agents.sh -L /path/to/ghostel -L /path/to/compat -L /path/to/evil
 ```
 
 CI runs on pushes, pull requests, manual dispatch and Mondays at 04:23 UTC.
