@@ -55,15 +55,15 @@
     (should (equal (mapcar #'herdrel-agents--col-index (car layout)) '(0 1 2)))
     (should (equal (seq-take row 3) ["/src/project" "/src/project" "project"]))
     (should (equal (herdrel-test--column-row rec "idle" 80)
-                   "/src/project │ /src/project │ proj…"))))
+                   "/src/project  /src/project  proj…"))))
 
 (ert-deftest herdrel-columns-right-align-configured-metadata ()
   (let ((rec '(:address "box/t123" :title "terminal-title")))
     (dolist (title '(title (title) (title upcase) (title 5) (title 3 5 upcase)))
       (let* ((herdrel-agents-columns (list title '(address 12) 'status))
              (line (herdrel-test--column-row rec "idle" 60)))
-        ;; 12 address columns, one divider and six status columns.
-        (should (equal (substring line (- 60 12 3 6)) "box/t123     │ ○"))
+        ;; 12 address columns, two spaces and six status columns.
+        (should (equal (substring line (- 60 12 2 6)) "box/t123      ○"))
         (when (and (consp title) (numberp (cadr title)))
           (should (string-match-p "^....…" line)))))))
 
@@ -76,8 +76,8 @@
     (should (equal (herdrel-test--column-row plain "idle" 80) "shell"))
     (should (= calls 0))
     (let ((herdrel-agents-columns '((pin 1) title)))
-      (should (equal (herdrel-test--column-row plain "idle" 80) "  │ shell")))
-    (should (equal (herdrel-test--column-row pinned "idle" 80) "★ │ build"))
+      (should (equal (herdrel-test--column-row plain "idle" 80) "   shell")))
+    (should (equal (herdrel-test--column-row pinned "idle" 80) "★  build"))
     (should (= calls 1))))
 
 (ert-deftest herdrel-columns-order-and-defaults ()
@@ -94,10 +94,10 @@
       (should (equal herdrel-agents-columns
                      '(pin program group name cwd-name address
                            status-duration status)))
-      (should (string-match-p "ops +│ fix +│ project +│ box/t7 +│ 5m +│ ◐"
+      (should (string-match-p "ops +fix +project +box/t7 +5m +◐"
                               (row herdrel-agents-columns)))
       (should (equal (row '(cwd-name group cwd))
-                     "project  │ ops   │ /src/project/"))
+                     "project   ops    /src/project/"))
       (should (string-match-p "◐.*★.*fix.*box.*claude.*box/t7.*5m"
                               (row '(status pin name machine agent
                                             address status-duration))))
@@ -111,7 +111,7 @@
          (herdrel-agents-columns '(machine cwd status-duration))
          (rec '(:address "t2" :state "live" :cwd "/launch")))
     (herdrel-agents--track-changes (list rec) 100.0)
-    (should (string-match-p "\\`/launch +│ 2h\\'"
+    (should (string-match-p "\\`/launch +2h\\'"
                             (herdrel-test--column-row rec "idle" 60 7300.0)))
     (should (equal "1m"
                    (herdrel-agents--status-duration
@@ -132,9 +132,9 @@
       (herdrel-agents--print-entry layout)
       (herdrel-agents--print-entry layout "t1" row)
       (goto-char (point-min))
-      (should (equal (herdrel-test--visible-line) "CWD Name │ CWD"))
+      (should (equal (herdrel-test--visible-line) "CWD Name  CWD"))
       (forward-line 1)
-      (should (equal (herdrel-test--visible-line) "project  │ /src/project")))))
+      (should (equal (herdrel-test--visible-line) "project   /src/project")))))
 
 (ert-deftest herdrel-columns-local-home-only ()
   (let* ((herdrel-agents-columns '(cwd))
@@ -165,35 +165,35 @@
       (herdrel-agents--print-entry layout "t2" (cadr rows))
       (goto-char (point-min))
       (forward-line 1)
-      (should (equal (herdrel-test--visible-line) "      │ 中…  │ shell"))
+      (should (equal (herdrel-test--visible-line) "       中…   shell"))
       (forward-line 1)
-      (should (equal (herdrel-test--visible-line) "      │      │ shell"))
+      (should (equal (herdrel-test--visible-line) "             shell"))
       (goto-char (point-min))
-      (should (equal (herdrel-test--visible-line) "Group │ Name │ Title")))))
+      (should (equal (herdrel-test--visible-line) "Group  Name  Title")))))
 
 (ert-deftest herdrel-columns-range-and-format-before-sizing ()
   (let* ((rec '(:address "t1" :cwd "/src/中文目录" :title "end"))
          (herdrel-agents-columns '((cwd 4 7 file-name-nondirectory) title)))
-    (should (equal (herdrel-test--column-row rec "idle" 80) "中文目… │ end"))
+    (should (equal (herdrel-test--column-row rec "idle" 80) "中文目…  end"))
     (let ((short '(:address "t2" :cwd "/src/x" :title "end")))
-      (should (equal (herdrel-test--column-row short "idle" 80) "x    │ end")))
+      (should (equal (herdrel-test--column-row short "idle" 80) "x     end")))
     (setq herdrel-agents-columns '((cwd 4 12 file-name-nondirectory) title))
-    (should (equal (herdrel-test--column-row rec "idle" 80) "中文目录 │ end"))
-    (should (equal (herdrel-test--column-row rec "idle" 11) "中文…  │end"))
+    (should (equal (herdrel-test--column-row rec "idle" 80) "中文目录  end"))
+    (should (equal (herdrel-test--column-row rec "idle" 11) "中文…   end"))
     (setq herdrel-agents-columns
           '((cwd file-name-nondirectory) (title 5 upcase)))
-    (should (equal (herdrel-test--column-row rec "idle" 80) "中文目录 │ END"))))
+    (should (equal (herdrel-test--column-row rec "idle" 80) "中文目录  END"))))
 
 (ert-deftest herdrel-columns-formatter-is-local-to-each-column ()
   (let ((rec '(:address "t1" :cwd "/src/project" :title "ok"))
         (herdrel-agents-columns
          '((cwd file-name-nondirectory) cwd (title error))))
     (should (equal (herdrel-test--column-row rec "idle" 80)
-                   "project │ /src/project │ ok"))
+                   "project  /src/project  ok"))
     (setq herdrel-agents-columns
           '((cwd (lambda (s) (concat s "\nline"))) title))
     (should (equal (herdrel-test--column-row rec "idle" 80)
-                   "/src/project line │ ok"))))
+                   "/src/project line  ok"))))
 
 (ert-deftest herdrel-columns-formatter-plain-input-and-face-fallback ()
   (let* ((result (concat "…/" (propertize "name" 'face 'bold)))
@@ -281,19 +281,19 @@
   ;; fallback font may occupy fewer pixels.  Keep an alignment space.
   (let ((rec '(:address "t1" :name "中文" :title "ok"))
         (herdrel-agents-columns '((name 4) title)))
-    (dolist (width '(14 80))
-      (with-temp-buffer
-        (let* ((columns (herdrel-agents--parse-columns))
-               (row (herdrel-agents--cells columns rec "idle" nil nil nil nil))
-               (layout (herdrel-agents--layout columns width)))
-          (herdrel-agents--print-entry layout "t1" row)
-          (goto-char (point-min))
-          (search-forward "中文")
-          (should (equal (get-text-property (point) 'display)
-                         '(space :align-to 5)))
-          (should (looking-at " │")))))
-    (let ((herdrel-agents-column-separator "  "))
-      (should (equal (herdrel-test--column-row rec "idle" 80) "中文  ok")))))
+    (let ((herdrel-agents-column-separator " │ "))
+      (dolist (width '(14 80))
+        (with-temp-buffer
+          (let* ((columns (herdrel-agents--parse-columns))
+                 (row (herdrel-agents--cells columns rec "idle" nil nil nil nil))
+                 (layout (herdrel-agents--layout columns width)))
+            (herdrel-agents--print-entry layout "t1" row)
+            (goto-char (point-min))
+            (search-forward "中文")
+            (should (equal (get-text-property (point) 'display)
+                           '(space :align-to 5)))
+            (should (looking-at " │"))))))
+    (should (equal (herdrel-test--column-row rec "idle" 80) "中文  ok"))))
 
 (ert-deftest herdrel-columns-wide-ellipsis-keeps-address-aligned ()
   ;; Reproduce #5 without changing the user's language environment.
@@ -303,7 +303,8 @@
     (set-char-table-range char-width-table ?│ 2)
     (should (equal (herdrel-agents--truncate "abc" 1) "."))
     (should (equal (herdrel-agents--truncate "abc" 2) "…"))
-    (let* ((herdrel-agents-columns '((cwd 24) address title))
+    (let* ((herdrel-agents-column-separator " │ ")
+           (herdrel-agents-columns '((cwd 24) address title))
            (columns (herdrel-agents--parse-columns))
            (rec '(:address "t3" :cwd "…nfig/emacs/elpa/herdrel" :title "fix"))
            (row (herdrel-agents--cells columns rec "idle" nil nil nil nil))
@@ -327,7 +328,7 @@
       (dolist (spec '(pin (pin 1 2) (pin 1)))
         (let ((herdrel-agents-columns (list spec 'title)))
           (should (equal (herdrel-test--column-row rec "idle" 80)
-                         (if (equal spec '(pin 1)) "* │ test" "★ │ test"))))))))
+                         (if (equal spec '(pin 1)) "*  test" "★  test"))))))))
 
 (ert-deftest herdrel-columns-helper-tree-indentation ()
   (let ((families (make-hash-table :test #'equal))
@@ -374,7 +375,7 @@
                     (goto-char
                      (herdrel-agents--find-prop 'herdrel-address "t1"))
                     (let ((line (herdrel-test--visible-line)))
-                      (should (string-match-p "X+… │ t1$" line))
+                      (should (string-match-p "X+…  t1$" line))
                       (should (= (+ 2 (string-width line))
                                  (1- (window-body-width)))))))
           (check-row)
@@ -417,7 +418,7 @@
                 (should (string-match-p addr line))
                 (when (and (= size 56) (equal addr "t1"))
                   (should (string-suffix-p "…" line)))
-                (should (string-match "│ *\\(Sh\\)" line))
+                (should (string-match "  *\\(Sh\\)" line))
                 (push (string-width (substring line 0 (match-beginning 1)))
                       starts)))
             (should (= (car starts) (cadr starts)))))
@@ -723,28 +724,28 @@
                     (forward-line -1)
                     (should (get-text-property (point)
                                                'herdrel-agents-section)))))
-        (check-header "Addr   │ Title")
+        (check-header "Addr    Title")
         (check-row "t1")
         (check-row "box/t2")
         (goto-char
          (herdrel-agents--find-prop 'herdrel-agents-section "machine-box"))
         (should-not (tabulated-list-get-id))
         (herdrel-ui--agents-toggle-fold)
-        (check-header "Addr │ Title")
+        (check-header "Addr  Title")
         (should-not (herdrel-agents--find-prop 'herdrel-address "box/t2"))
         (should (herdrel-agents--find-prop 'herdrel-address "t1"))
         (goto-char (herdrel-agents--find-prop 'herdrel-agents-section "local"))
         (herdrel-ui--agents-toggle-fold)
         (should-not (string-match-p "Title" (buffer-string)))
         (herdrel-ui--agents-toggle-fold)
-        (check-header "Addr │ Title")
+        (check-header "Addr  Title")
         (goto-char
          (herdrel-agents--find-prop 'herdrel-agents-section "machine-box"))
         (let ((rec (herdrel-state-terminal herdrel--state "box/t2")))
           (setf (plist-get rec :title) "after"))
         (herdrel-ui--agents-toggle-fold)
         (revert-buffer nil t)
-        (check-header "Addr   │ Title")
+        (check-header "Addr    Title")
         (check-row "box/t2")
         (should (string-match-p "after" (buffer-string)))))))
 
@@ -759,7 +760,7 @@
     (should (equal (herdrel-vt-format-buffer-name "box/t7" rec)
                    "*herdrel: box · alias · live · work*"))
     (should (equal (herdrel-test--column-row rec "working" 80)
-                   "box     │ alias │ live  │ work"))
+                   "box      alias  live   work"))
     (should (equal (herdrel-terminal-field rec 'agent) "claude"))
     (should (equal (herdrel-terminal-field
                     '(:status (:app "") :argv ["codex"]) 'agent)

@@ -14,7 +14,7 @@ isolated Core sessions. The live dual-viewer test requires a Core that advertise
 `size_control`. Check the ERT summary for skipped tests.
 
 Run the graphical checks with absolute dependency paths in a desktop session.
-The script starts a fresh Emacs, measures proportional text, dividers and
+The script starts a fresh Emacs, measures proportional text, column starts and
 helper marks, and resizes the frame. It then creates two terminals in an
 isolated Core session, switches from List to Agents, folds and expands a
 section, renames an agent and opens its terminal with Return. Set `EMACS`

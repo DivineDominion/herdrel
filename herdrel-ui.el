@@ -209,10 +209,9 @@ Hidden fields remain searchable.  Include address to distinguish terminals."
 Treat this cached record as read-only.  Use `herdrel-terminal-field'
 to look up another value on the same row.")
 
-(defcustom herdrel-agents-column-separator " │ "
-  "Separator between overview columns.
-The default omits its trailing space in narrow windows.
-Set to two spaces for a borderless overview."
+(defcustom herdrel-agents-column-separator "  "
+  "Separator between overview columns, two spaces by default.
+Set to \" │ \" for visible dividers that narrow in small windows."
   :type 'string
   :group 'herdrel)
 
