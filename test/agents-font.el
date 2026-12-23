@@ -83,6 +83,7 @@
           (herdrel-agents--render)
           (goto-char (point-min))
           (redisplay t)
+          (should-not (re-search-forward "[└├─│]" nil t))
           (while (search-forward "◐" nil t)
             (push (car (posn-x-y (posn-at-point (1- (point))))) marks))
           (message "Status positions %S" marks)

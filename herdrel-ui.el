@@ -215,6 +215,12 @@ Set to \" │ \" for visible dividers that narrow in small windows."
   :type 'string
   :group 'herdrel)
 
+(defcustom herdrel-agents-tree-connectors nil
+  "When non-nil, draw branches between sub-agents in Agents and List.
+By default, indentation alone shows the nesting depth."
+  :type 'boolean
+  :group 'herdrel)
+
 (defcustom herdrel-agents-section-spacing nil
   "When non-nil, show a blank line between sections in Agents and List.
 The gap is visual only, so cursor movement skips it."
@@ -345,9 +351,11 @@ to canonical status; LEAD accumulates ancestor tree connector strings."
              (raw-st (or (gethash caddr listed)
                          (let ((s (herdrel-agents--canonical-status child)))
                            (if (equal s "done") "idle" s))))
-             (branch (if last-p "└─ " "├─ "))
+             (branch (cond ((not herdrel-agents-tree-connectors) "   ")
+                           (last-p "└─ ")
+                           (t "├─ ")))
              (prefix (concat (apply #'concat lead) branch))
-             (continuation (if last-p "" "│"))
+             (continuation (if (and herdrel-agents-tree-connectors (not last-p)) "│" ""))
              (indent (truncate-string-to-width
                       continuation (string-width branch) nil ?\s))
              (next-lead (append lead (list indent))))
