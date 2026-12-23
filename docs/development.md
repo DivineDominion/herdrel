@@ -53,8 +53,8 @@ test/visual.sh tty /tmp/agents-before -L /path/to/ghostel -L /path/to/compat -L 
 This starts a private tmux server and a clean Emacs with six sample
 terminals. The sample includes a pinned parent, its child, and a selected
 question with a message. The script captures the 120-column overview,
-moves up three rows and presses Tab to hide the child, then reopens it,
-returns to the question, refreshes and resizes to 64 columns. It checks
+moves up three rows and presses Tab to hide the child, then jumps to the child,
+returns via the parent to the question, refreshes and resizes to 64 columns. It checks
 selection and child visibility through a private Emacs socket and records
 the actual pane in `wide.txt`, `folded.txt` and `narrow.txt`. Inspect
 `last.txt` and `messages.log` on failure. The fixture never connects to

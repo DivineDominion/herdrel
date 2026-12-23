@@ -64,6 +64,8 @@ do not start a repeat sequence.
 Inside **`*herdrel-agents*`** (unified overview shared by `herdrel-agents` and `herdrel-list`):
 - **`s`** cycles through **Priority** (Needs you, Done, Working, Idle and optionally Finished), **By Group** and **By Machine**. Pinned terminals stay at the top. The machine view lists local terminals under Local and remote terminals under their Core machine names.
 - Sections and sub-agent trees start expanded. **`TAB`** toggles the section or tree at point. Blocked helpers raise their parent’s priority and force the tree open.
+- The header counts all terminals in the view, including folded sub-agents. **Pinned (1 + 2 subagents)** means one top-level row and two descendants. A pinned child moves into Pinned and appears only once.
+- **`C-c C-j`** (`imenu`) jumps to an agent by address or full title, even inside a folded section. **`C-c C-d`** opens the tree and goes to its first child. **`C-c C-u`** returns to the immediate parent. **`RET`** opens the terminal at point.
 - **`a`** toggles between agents-only and all terminals; **`f`** toggles finished terminals; **`G`** (`gG` in Evil) filters by logical group; **`m`** assigns a logical group.
 - **`RET`** opens/attaches (auto-dismissing any popup child-frame); **`o`** observes read-only (never steals size from Herdr App); **`p`** pins (`herdr.pinned`); **`u`** marks unread (`herdr.seen`).
 - **`n`** starts a new terminal; **`t`** starts one from `hc` templates (`templates.list`); **`S`** sends text; **`d`** shows `git diff`; **`F`** opens a file; **`q`** closes the window or popup frame.

@@ -15,6 +15,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'imenu)
 (require 'vtable)
 (require 'seq)
 (require 'subr-x)
@@ -907,6 +908,7 @@ INDENT starts the tree.  Position compact BY-PRIORITY marks at STATUS-X."
                                                  nil)))))
     (propertize (herdrel-agents--align-line left mark width status-x)
                 'herdrel-address addr
+                'herdrel-parent (herdrel-normalize-parent (plist-get rec :parent))
                 'help-echo (format "Sub-agent %s (%s)" label addr))))
 
 (defun herdrel-agents--sort-by-priority (items)
@@ -1236,6 +1238,73 @@ Use compact marks if BY-PRIORITY."
                     "\n")
             (herdrel-agents--preview (car h) width (nth 2 h))))))))
 
+(defvar-local herdrel-agents--model nil
+  "Last rendered groups and helper trees, including folded terminals.")
+
+(defun herdrel-agents--targets ()
+  "List (ADDRESS RECORD SECTION ROOT) in overview order, including folds."
+  (let ((helpers (plist-get herdrel-agents--model :helpers))
+        targets)
+    (dolist (group (plist-get herdrel-agents--model :groups))
+      (let ((id (plist-get group :id)))
+        (dolist (item (plist-get group :members))
+          (let ((addr (plist-get (car item) :address)))
+            (push (list addr (car item) id nil) targets)
+            (dolist (child (gethash addr helpers))
+              (push (list (plist-get (car child) :address) (car child) id addr)
+                    targets))))))
+    (nreverse targets)))
+
+(defun herdrel-agents--jump (address)
+  "Reveal ADDRESS, resolving its current group even after a refresh."
+  (if-let* ((pos (herdrel-agents--find-prop 'herdrel-address address)))
+      (goto-char pos)
+    (pcase (assoc address (herdrel-agents--targets))
+      (`(,_ ,_ ,section ,root)
+       (puthash section nil herdrel-agents--folded-sections)
+       (when root (puthash root nil herdrel-agents--helper-folds))
+       (herdrel-agents--render)
+       (goto-char (herdrel-agents--find-prop 'herdrel-address address)))
+      (_ (user-error "Terminal %s is no longer listed" address)))))
+
+(defun herdrel-agents--imenu ()
+  "Index every listed terminal by full label and unique address."
+  (let ((positions (make-hash-table :test #'equal)))
+    (save-excursion
+      (goto-char (point-min))
+      (while (not (eobp))
+        (when-let* ((addr (herdrel-terminal-at-point)))
+          (puthash addr (point) positions))
+        (forward-line 1)))
+    (cl-loop for (addr rec section root) in (herdrel-agents--targets)
+             for label = (or (herdrel-agents--name rec)
+                             (herdrel-terminal-field rec 'cwd-name)
+                             (herdrel-terminal-field rec 'program))
+             for parent = (and root (herdrel-normalize-parent (plist-get rec :parent)))
+             collect (list (concat addr "  " (herdrel-agents--format-cell nil (or label ""))
+                                   (when parent (format "  (under %s)" parent)))
+                           (or (gethash addr positions) (gethash root positions)
+                               (herdrel-agents--find-prop 'herdrel-agents-section section))
+                           (lambda (_name _pos target) (herdrel-agents--jump target)) addr))))
+
+(defun herdrel-agents-parent ()
+  "Go to the immediate parent of the sub-agent at point."
+  (interactive nil herdrel-agents-mode)
+  (if-let* ((parent (get-text-property (line-beginning-position) 'herdrel-parent)))
+      (herdrel-agents--jump parent)
+    (user-error "No parent in this view")))
+
+(defun herdrel-agents-first-child ()
+  "Reveal and select the first child of the agent at point."
+  (interactive nil herdrel-agents-mode)
+  (if-let* ((addr (herdrel-terminal-at-point))
+            (child (cl-loop for (id rec _ root) in (herdrel-agents--targets)
+                            when (and root (equal addr (herdrel-normalize-parent
+                                                        (plist-get rec :parent))))
+                            return id)))
+      (herdrel-agents--jump child)
+    (user-error "No sub-agents in this view")))
+
 (defun herdrel-agents--require-mode ()
   "Signal a user error outside an Agents or List buffer."
   (unless (derived-mode-p 'herdrel-agents-mode)
@@ -1261,7 +1330,8 @@ Use compact marks if BY-PRIORITY."
          (groups (plist-get model :groups))
          (helpers (plist-get model :helpers))
          (inhibit-read-only t))
-    (setq herdrel-agents--dirty nil
+    (setq herdrel-agents--model model
+          herdrel-agents--dirty nil
           herdrel-agents--last-width width
           header-line-format
           (list (herdrel-agents--header-line (plist-get model :total)
@@ -1469,6 +1539,9 @@ visible window, marks it dirty and defers rendering until next display."
      ("TAB"   . ,#'herdrel-ui--agents-toggle-fold)
      ("<tab>" . ,#'herdrel-ui--agents-toggle-fold)
      ("o"     . ,#'herdrel-observe)
+     ("C-c C-u" . ,#'herdrel-agents-parent)
+     ("C-c C-d" . ,#'herdrel-agents-first-child)
+     ("C-c C-j" . ,#'imenu)
      ("M"     . ,#'herdrel-agents-show-message)
      ("s"     . ,#'herdrel-ui--agents-toggle-sort)
      ("a"     . ,#'herdrel-ui--agents-toggle-all)
@@ -1503,6 +1576,8 @@ Press `?' for a menu (`g?' in Evil).
   (setq-local truncate-lines t
               line-move-visual nil
               bidi-paragraph-direction 'left-to-right
+              imenu-create-index-function #'herdrel-agents--imenu
+              imenu-auto-rescan t
               revert-buffer-function #'herdrel-agents--revert
               herdrel-agents--sort herdrel-agents-default-sort
               herdrel-agents--show-all herdrel-agents-include-non-agents
@@ -1683,6 +1758,9 @@ Bind it to your preferred prefix, e.g.:
     ("RET" "Open / toggle section" herdrel-ui--agents-open)
     ("TAB" "Toggle fold (section/helpers)" herdrel-ui--agents-toggle-fold)
     ("o"   "Observe (read-only)" herdrel-observe)
+    ("C-c C-j" "Jump to agent" imenu)
+    ("C-c C-u" "Parent" herdrel-agents-parent)
+    ("C-c C-d" "First child" herdrel-agents-first-child)
     ("M"   "Full message" herdrel-agents-show-message)
     ("s"   "Cycle Priority / Group / Machine" herdrel-ui--agents-toggle-sort)
     ("a"   "Toggle Agents-only / All" herdrel-ui--agents-toggle-all)

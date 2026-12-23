@@ -124,7 +124,7 @@ to refresh the overview. Sub-agent rows keep their compact tree layout.
 The overview shares one column header across all sections. Press `TAB` on
 a section heading to fold or expand it.
 Widths follow the visible rows, so folding a section can change the layout.
-The header disappears when all sections are folded. The default divider
+The header disappears when all sections are folded. The optional `" │ "` divider
 loses its trailing space in narrow windows. Widths count Emacs display
 columns. Missing values leave blank cells. The automatic `pin` column
 disappears when no visible terminal is pinned. Use `(pin 1 2)` to reserve it

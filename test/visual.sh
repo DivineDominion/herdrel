@@ -48,6 +48,7 @@ capture() {
   while ((SECONDS < deadline)); do
     if [[ -S $HERDREL_VISUAL_SOCKET ]] &&
        [[ $(client "(herdrel-visual-ready $width \"$address\" $child)") == t ]]; then
+      if [[ $name == child ]]; then return 0; fi
       if [[ $mode == gui ]]; then
         local pid
         pid=$(client '(emacs-pid)')
@@ -85,7 +86,10 @@ keys() {
 capture wide 120 t3 t
 keys C-p C-p C-p TAB
 capture folded 120 t1 nil
-keys TAB C-n C-n C-n g
+keys C-c C-d
+# Check the actual selection before navigating back up to the parent.
+capture child 120 t2 t
+keys C-c C-u C-n C-n C-n g
 if [[ $mode == tty ]]; then
   mux resize-window -x 64
 else
