@@ -898,7 +898,12 @@ INDENT starts the tree.  Position compact BY-PRIORITY marks at STATUS-X."
                (addr (plist-get rec :address))
                (label (or (herdrel-agents--name rec)
                           (herdrel-terminal-field rec 'program)))
-               (prefix (concat indent (propertize tree 'face 'shadow)))
+               ;; Three ordinary spaces can shrink to one glyph in a UI font.
+               (prefix (concat indent
+                               (if (and herdrel-agents--pixel-window
+                                        (not herdrel-agents-tree-connectors))
+                                   (propertize tree 'display `(space :width ,(length tree)))
+                                 (propertize tree 'face 'shadow))))
                (mark (herdrel-agents--status-mark status by-priority rec))
                (text (herdrel-agents--format-cell nil (or label addr)))
                (left (concat prefix

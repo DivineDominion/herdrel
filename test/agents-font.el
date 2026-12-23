@@ -69,7 +69,9 @@
         (let ((parent-x (car (posn-x-y (posn-at-point (match-beginning 0))))))
           (search-forward "iiiiiiiiii")
           (should (equal (herdrel-terminal-at-point) "iiiiiiiiii"))
-          (should (> (car (posn-x-y (posn-at-point (match-beginning 0)))) parent-x))))
+          (let ((child-x (car (posn-x-y (posn-at-point (match-beginning 0))))))
+            (message "Child indent %d pixels" (- child-x parent-x))
+            (should (= (- child-x parent-x) (* 3 (frame-char-width)))))))
       ;; Resize the actual frame.  A drag must not synchronously reformat
       ;; all rows on each redisplay, but the final width must take effect.
       (let* ((calls 0)
