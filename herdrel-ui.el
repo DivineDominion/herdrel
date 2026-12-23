@@ -546,7 +546,7 @@ shortens the generic `Needs you' mark."
 (defun herdrel-agents--cells (columns rec status helpers now by-priority folded)
   "Collect and measure COLUMNS for REC, STATUS and HELPERS at NOW.
 When BY-PRIORITY is non-nil, use compact marks.
-Show a count for FOLDED helpers."
+Show the helper count with a disclosure mark indicating FOLDED state."
   (let* ((herdrel-column-record rec)
          (pinned (herdrel-terminal-pinned-p rec))
          (cells (make-vector (length columns) nil))
@@ -563,7 +563,7 @@ Show a count for FOLDED helpers."
                ((eq field 'badge)
                 (when helpers
                   (let ((top (herdrel-agents--max-urgency helpers #'cadr)))
-                    (propertize (if folded (format "▸%d" (length helpers)) "▾")
+                    (propertize (format "%s%d" (if folded "▸" "▾") (length helpers))
                                 'face (if (and folded top
                                                (not (equal top "idle")))
                                           (herdrel-agents--section-face top)
@@ -609,7 +609,7 @@ Show a count for FOLDED helpers."
     ('cwd-name "CWD Name")
     ('address "Addr")
     ('status-duration "Age")
-    ('badge "▾")
+    ('badge "")
     (_ (capitalize (symbol-name field)))))
 
 (defun herdrel-agents--heading (field)
@@ -667,6 +667,14 @@ For COMPACT pickers, omit header widths and trailing alignment gaps."
 
 (defun herdrel-agents--layout (parsed width)
   "Allocate shared columns from PARSED within WIDTH after measuring all rows."
+  ;; Keep the disclosure beside the name, including in wide windows.
+  (when-let* ((badge (cl-find 'badge parsed :key #'herdrel-agents--col-field))
+              ((> (herdrel-agents--col-measured badge) 0))
+              (name (or (cl-find 'name parsed :key #'herdrel-agents--col-field)
+                        (cl-find 'title parsed :key #'herdrel-agents--col-field))))
+    (setq parsed (cl-loop for col in parsed
+                          when (eq col name) collect badge
+                          unless (eq col badge) collect col)))
   ;; Reserve the divider's leading space for native alignment padding
   ;; even when a full cell uses a fallback CJK font.
   (pcase-let ((`(,columns . ,divider) (herdrel-agents--fit-columns parsed width)))
@@ -970,10 +978,13 @@ logical group.  Returns `(:total N :needs N :groups GROUPS :helpers HT)'."
                (herdrel-agents--canonical-status a) listed))
     (dolist (k scoped)
       (when-let* ((p (herdrel-normalize-parent (plist-get k :parent))))
-        ;; Keep remote children on their own machine in this view.
-        (when (or (not by-machine)
-                  (equal (herdrel-address-machine p)
-                         (herdrel-terminal-field k 'machine)))
+        ;; Pinned rows have their own place at the top.  Keep remote
+        ;; children on their own machine in the machine view.
+        (unless (or (and (gethash (plist-get k :address) listed)
+                         (herdrel-terminal-pinned-p k))
+                    (and by-machine
+                         (not (equal (herdrel-address-machine p)
+                                     (herdrel-terminal-field k 'machine)))))
           (push k (gethash p families)))))
     (maphash (lambda (p kids) (puthash p (nreverse kids) families)) families)
     (dolist (a agents)
@@ -1014,7 +1025,8 @@ logical group.  Returns `(:total N :needs N :groups GROUPS :helpers HT)'."
           (push (list :id "pinned" :label "Pinned" :state nil
                       :members (nreverse pinned))
                 groups))
-        (list :total (length agents) :needs needs
+        ;; Include unreported helpers and folded rows, once each.
+        (list :total (+ (length top) (hash-table-count nested)) :needs needs
               :groups groups :helpers helpers-ht)))))
 
 (defun herdrel-agents--find-prop (prop val)
@@ -1116,7 +1128,9 @@ logical group.  Returns `(:total N :needs N :groups GROUPS :helpers HT)'."
                               by-priority folded)))
                  (list cells rec kids forced folded)))
              (plist-get group :members)))))
-    (list group open rows)))
+    (list group open rows
+          (cl-loop for (rec . _) in (plist-get group :members)
+                   sum (length (gethash (plist-get rec :address) helpers))))))
 
 (defcustom herdrel-agents-show-messages t
   "Show one line of reported blocked and error messages in Agents and List."
@@ -1164,15 +1178,19 @@ logical group.  Returns `(:total N :needs N :groups GROUPS :helpers HT)'."
 (defun herdrel-agents--insert-section (section layout width by-priority status-x)
   "Insert SECTION using LAYOUT and WIDTH, with marks at STATUS-X.
 Use compact marks if BY-PRIORITY."
-  (pcase-let* ((`(,group ,open ,rows) section)
+  (pcase-let* ((`(,group ,open ,rows ,children) section)
                (members (plist-get group :members))
                (face (herdrel-agents--section-face (plist-get group :state)))
                (left (concat " " (propertize (if open "▾" "▸") 'face 'shadow)
                              " "
                              (propertize (plist-get group :label) 'face face)
-                             (when (or by-priority (not open))
-                               (propertize (format " (%d)" (length members))
-                                           'face 'shadow))))
+                             (when (or by-priority (not open) (> children 0))
+                               (propertize
+                                (if (zerop children)
+                                    (format " (%d)" (length members))
+                                  (format " (%d + %d subagent%s)" (length members)
+                                          children (if (= children 1) "" "s")))
+                                'face 'shadow))))
                (top (unless (or open by-priority)
                       (herdrel-agents--max-urgency members #'cdr)))
                (heading (if (and top (not (equal top "idle")))
