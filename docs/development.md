@@ -73,3 +73,34 @@ The PNGs use Modus Operandi, Menlo and SF Pro Display. Use the same
 display, fonts and Emacs version for repeat runs. Set `EMACS` and
 `EMACSCLIENT` to choose a matching pair of executables. Check
 `emacs.log`, `capture.log` and `messages.log` for diagnostics.
+
+### Comparing a UI change
+
+Capture each mode again from the changed checkout into new `-after`
+directories using the same fixture. Keep each before run until you
+review the change. To preview a configuration without touching the
+installed package, pass `-l /absolute/path/to/variant.el` after the
+dependency paths. For example, this variant removes the group gaps.
+
+```elisp
+(add-hook 'herdrel-agents-mode-hook
+          (lambda () (setq-local herdrel-agents-section-spacing nil)))
+```
+
+Run the controls once before trusting comparisons. They seed an extra
+line, one changed pixel per image and missing files. Image comparisons
+and controls need ImageMagick 7.
+
+```sh
+test/check-visual-comparison.sh
+test/compare-visual.sh tty /tmp/agents-before /tmp/agents-after /tmp/agents-diff
+test/compare-visual.sh gui /tmp/agents-gui-before /tmp/agents-gui-after /tmp/agents-gui-diff
+```
+
+Each comparison returns 0 for an exact match, 1 for changes or 2 for
+invalid inputs. Terminal reports contain unified diffs. Graphical reports
+include ImageMagick difference metrics and images, plus before/after pairs for
+changed frames. Review the pairs even for expected changes. Check whether
+the parent and child are distinguishable, the question belongs to its row
+and the rightmost fields remain legible at both widths. An exact match
+only means the rendering stayed the same.

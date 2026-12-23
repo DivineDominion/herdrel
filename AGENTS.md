@@ -12,6 +12,10 @@ See the [usage guide](docs/usage.md) for commands, the
   For individual tests and experiments, unset `HC_SOCKET`, use a unique
   `HC_SESSION`, and set XDG runtime, state and config directories under a
   fresh directory in `/tmp`. Never touch the user's Core session or terminals.
+- For Agents or List UI changes, use the [visual checks](docs/development.md#agents-screen-captures)
+  to capture the same scenario before and after the edit. Review tmux
+  diffs and graphical pairs, then run `test/check-agents.sh` for live
+  Core behavior. Report unavailable displays or capture tools as skips.
 - Test changes at the affected boundary. For transport changes, include
   fragmented, coalesced and reentrant input. For recovery changes, cover
   `missed`, `lost`, `restarted`, resubscription and reattachment. A disconnect
